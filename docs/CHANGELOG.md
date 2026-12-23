@@ -10,6 +10,14 @@ Earlier releases used a `major.minor.patch` scheme with zero-padded fields (`1.3
 Entries up to and including 1.21.03 were reconstructed from the RPM `%changelog` in
 `__redhat/encdec.spec`; the current git repository only goes back to 2025-09-09.
 
+## [1.8.0] — 2026-12-22
+
+### Added
+- String mode reads its input from stdin when the string argument is `-`, for both `encode` and
+  `decode` (e.g. `jq -r .field file.json | encdec dec -gq -`). Trailing newlines are dropped
+  before encoding; surrounding whitespace is dropped before decoding.
+- Unit tests for stdin input.
+
 ## [1.7.0] — 2026-11-08
 
 ### Added

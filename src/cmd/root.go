@@ -56,18 +56,20 @@ be decoded without it.`
 
 // encodeCmd encrypts a string, a file (-f) or a directory tree (-d)
 var encodeCmd = &cobra.Command{
-	Use:     "encode {<STRING> | -f <SOURCEFILE> [<DESTFILE>] | -d [<ROOTDIR>]}",
+	Use:     "encode {<STRING> | - | -f <SOURCEFILE> [<DESTFILE>] | -d [<ROOTDIR>]}",
 	Aliases: []string{"enc"},
-	Example: "  encdec encode [-s PASSPHRASE] [-g] [-q] <STRING>\n" +
+	Example: "  encdec encode [-s PASSPHRASE] [-g] [-q] {<STRING> | -}\n" +
 		"  encdec encode [-s PASSPHRASE] [-g] [-k] [-F] -f <SOURCEFILE> [<DESTFILE>]\n" +
 		"  encdec encode [-s PASSPHRASE] [-g] [-k] [-F] -d [<ROOTDIR>]\n" +
 		"  encdec enc -s PASSPHRASE \"some secret text\"   # prints the Base64 ciphertext\n" +
+		"  encdec enc -q -                               # reads the string to encode from stdin\n" +
 		"  encdec enc -f secrets.txt                     # encrypts secrets.txt in place\n" +
 		"  encdec enc -f -k secrets.txt                  # keeps secrets.txt, writes secrets.txt.enc\n" +
 		"  encdec enc -f secrets.txt out.enc             # writes out.enc, leaves secrets.txt alone\n" +
 		"  encdec enc -g -d /path/to/dir                 # encrypts every file below /path/to/dir with AES-256-GCM",
 	Short: "Encodes a string, file, or directory",
-	Long: `A string is encrypted to stdout. A file is encrypted in place, unless a destination file is given;
+	Long: `A string is encrypted to stdout; pass - instead of the string to read it from stdin
+(trailing newlines are dropped). A file is encrypted in place, unless a destination file is given;
 -k keeps the original next to the encrypted copy (<SOURCEFILE>.enc) on in-place runs.
 A directory (the current one by default) has every regular file below it encrypted in place, as with -f.
 An existing destination is never overwritten without -F.
@@ -97,8 +99,14 @@ An existing destination is never overwritten without -F.
 		}
 
 		if !executor.FileOps {
-			// encode a string
-			s, e = executor.Encode(args[0])
+			// encode a string, read from stdin when it is "-"
+			var in string
+			in, e = executor.ReadStringArg(args[0], false)
+			if e != nil {
+				fmt.Println(e.Error())
+				os.Exit(1)
+			}
+			s, e = executor.Encode(in)
 			if e != nil {
 				fmt.Println(e.Error())
 				os.Exit(1)
@@ -129,18 +137,20 @@ An existing destination is never overwritten without -F.
 
 // decodeCmd decrypts a string, a file (-f) or a directory tree (-d) produced by encodeCmd
 var decodeCmd = &cobra.Command{
-	Use:     "decode {<STRING> | -f <SOURCEFILE> [<DESTFILE>] | -d [<ROOTDIR>]}",
+	Use:     "decode {<STRING> | - | -f <SOURCEFILE> [<DESTFILE>] | -d [<ROOTDIR>]}",
 	Aliases: []string{"dec"},
-	Example: "  encdec decode [-s PASSPHRASE] [-g] [-q] <STRING>\n" +
+	Example: "  encdec decode [-s PASSPHRASE] [-g] [-q] {<STRING> | -}\n" +
 		"  encdec decode [-s PASSPHRASE] [-g] [-k] [-F] -f <SOURCEFILE> [<DESTFILE>]\n" +
 		"  encdec decode [-s PASSPHRASE] [-g] [-k] [-F] -d [<ROOTDIR>]\n" +
 		"  encdec dec -s PASSPHRASE AAECAwQF...          # the Base64 string printed by encode\n" +
+		"  encdec dec -q -                               # reads the Base64 string from stdin\n" +
 		"  encdec dec -f secrets.txt                     # decrypts secrets.txt in place\n" +
 		"  encdec dec -f -k secrets.txt                  # keeps secrets.txt, writes secrets.txt.dec\n" +
 		"  encdec dec -f out.enc secrets.txt             # writes secrets.txt, leaves out.enc alone\n" +
 		"  encdec dec -g -d /path/to/dir                 # decrypts every file below /path/to/dir with AES-256-GCM",
 	Short: "Decodes a string, file, or directory",
-	Long: `A string is decrypted to stdout. A file is decrypted in place, unless a destination file is given;
+	Long: `A string is decrypted to stdout; pass - instead of the string to read it from stdin
+(surrounding whitespace is dropped). A file is decrypted in place, unless a destination file is given;
 -k keeps the original next to the decrypted copy (<SOURCEFILE>.dec) on in-place runs.
 A directory (the current one by default) has every regular file below it decrypted in place, as with -f.
 An existing destination is never overwritten without -F.
@@ -171,8 +181,14 @@ Decoding needs the same passphrase, and the same -g setting, that encoding used.
 		}
 
 		if !executor.FileOps {
-			// decode a string
-			s, e = executor.Decode(args[0])
+			// decode a string, read from stdin when it is "-"
+			var in string
+			in, e = executor.ReadStringArg(args[0], true)
+			if e != nil {
+				fmt.Println(e.Error())
+				os.Exit(1)
+			}
+			s, e = executor.Decode(in)
 			if e != nil {
 				fmt.Println(e.Error())
 				os.Exit(1)

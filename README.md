@@ -15,8 +15,8 @@ authenticated GCM mode with `-g`.
 
 `encdec` operates in three modes:
 
-- **String mode** (default): encrypts/decrypts a string passed as an argument, printing the
-  result to stdout.
+- **String mode** (default): encrypts/decrypts a string passed as an argument (or read from
+  stdin when the argument is `-`), printing the result to stdout.
 - **File mode** (`-f`): encrypts/decrypts a file on disk. The file is read in full, so memory
   usage is proportional to its size.
 - **Directory mode** (`-d`): recursively encrypts/decrypts every regular file below a root
@@ -41,7 +41,7 @@ Either way the result is emitted as standard Base64. Encrypted files are therefo
 ## Usage
 
 ```
-encdec {encode|decode} [flags] <string | file> [destfile]
+encdec {encode|decode} [flags] <string | - | file> [destfile]
 ```
 
 Subcommands (with aliases):
@@ -74,6 +74,21 @@ encdec decode AAECAwQF...     # the Base64 blob produced above
 
 The decoded/encoded string is written to stdout. Use `-q` to print just the raw value (handy
 for piping into other commands).
+
+Pass `-` instead of the string to read it from **stdin**, so encdec can sit in a pipeline:
+
+```sh
+echo "some secret text" | encdec encode -q -
+jq -r '.someField' someFile.json | encdec decode -gq -
+vault kv get -field=password secret/app | encdec decode -q -s PASSPHRASE -
+```
+
+stdin is read until EOF and taken as a single string. Trailing newlines (`\n`, `\r\n`) are
+dropped before encoding, as the shell does with `$(...)`, so `echo` and `printf` give the same
+result. When decoding, all surrounding whitespace is dropped (it can never be part of Base64).
+Note that `jq` needs `-r`, otherwise it prints the value with its JSON quotes.
+Because `-` means stdin, the one-character string `-` itself can only be encoded via stdin
+(`echo - | encdec encode -`).
 
 ### File mode (requires `-f`)
 
