@@ -58,6 +58,10 @@ install -Dpm 0755 %{_builddir}/%{name}-%{version}/%{_binaryname} %{buildroot}%{_
 
 
 %changelog
+* Tue Dec 22 2026 Binary package builder <builder@famillegratton.net> 1.8.0-1
+- feature: added stdin input capability to string encryption/decryption
+- chore: update changelog for 1.7.0-1
+
 * Sun Nov 08 2026 Binary package builder <builder@famillegratton.net> 1.7.0-1
 - doc: update
 - feature new -g flag so we can encrypt using the aes-256-gcm scheme now
