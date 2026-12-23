@@ -58,6 +58,10 @@ install -Dpm 0755 %{_builddir}/%{name}-%{version}/%{_binaryname} %{buildroot}%{_
 
 
 %changelog
+* Tue Dec 22 2026 Binary package builder <builder@famillegratton.net> 2.0.0-1
+- BREAKING: AES-256 encryption/decryption is no longer supported as we migrated to helperFunctions/v6; the -g now silently no-ops
+- chore: update changelog for 1.8.0-1
+
 * Tue Dec 22 2026 Binary package builder <builder@famillegratton.net> 1.8.0-1
 - feature: added stdin input capability to string encryption/decryption
 - chore: update changelog for 1.7.0-1
