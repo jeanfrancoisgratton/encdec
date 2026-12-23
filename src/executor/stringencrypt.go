@@ -8,11 +8,11 @@ import (
 	"fmt"
 
 	ce "github.com/jeanfrancoisgratton/customError/v3"
-	hf "github.com/jeanfrancoisgratton/helperFunctions/v5"
+	hfcr "github.com/jeanfrancoisgratton/helperFunctions/v6/crypto"
 )
 
-// Encode ciphers a string with Passphrase; the actual work is done by
-// helperFunctions, we only translate its panics (or, with UseGCM, its errors)
+// Encode ciphers a string with Passphrase, using AES-256-GCM; the actual work is
+// done by helperFunctions/crypto, we only translate its errors (and any panic)
 // into a CustomError.
 func Encode(string2encrypt string) (encoded string, cerr *ce.CustomError) {
 	defer func() {
@@ -22,12 +22,9 @@ func Encode(string2encrypt string) (encoded string, cerr *ce.CustomError) {
 		}
 	}()
 
-	if UseGCM {
-		s, err := hf.EncryptString(string2encrypt, Passphrase)
-		if err != nil {
-			return "", &ce.CustomError{Title: "Unable to encode", Message: err.Error()}
-		}
-		return s, nil
+	s, err := hfcr.EncryptString(string2encrypt, Passphrase)
+	if err != nil {
+		return "", &ce.CustomError{Title: "Unable to encode", Message: err.Error()}
 	}
-	return hf.EncodeString(string2encrypt, Passphrase), nil
+	return s, nil
 }

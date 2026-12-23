@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"encdec/executor"
+
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -98,5 +100,44 @@ func TestVersion(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "encdec v"+buildVersion+" ("+buildDate+"), Go version = v") {
 		t.Fatalf("output = %q", out.String())
+	}
+}
+
+// -g, --gcm is obsolete (GCM is the only scheme) but must keep being accepted, silently,
+// so that existing scripts do not break; it must not show up in the help anymore.
+func TestObsoleteGCMFlagIsAcceptedAndHidden(t *testing.T) {
+	f := rootCmd.PersistentFlags().Lookup("gcm")
+	if f == nil || f.Shorthand != "g" {
+		t.Fatal("the -g, --gcm flag is gone; scripts still passing it would break")
+	}
+	if !f.Hidden {
+		t.Error("the obsolete -g, --gcm flag is shown in the help")
+	}
+
+	root := t.TempDir()
+	file := root + "/secret.txt"
+	if err := os.WriteFile(file, []byte("payload\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		executor.DirectoryOps, executor.Quiet, executor.Passphrase, gcmCompat = false, false, "", false
+		rootCmd.SetArgs(nil)
+	})
+	for _, args := range [][]string{
+		{"encode", "-g", "-q", "-s", "pw", "-d", root},
+		{"decode", "--gcm", "-q", "-s", "pw", "-d", root},
+	} {
+		rootCmd.SetArgs(args)
+		if err := rootCmd.Execute(); err != nil {
+			t.Fatalf("%v returned error: %v", args, err)
+		}
+		if args[0] == "encode" {
+			if got, _ := os.ReadFile(file); string(got) == "payload\n" {
+				t.Fatal("encode -g left the file in clear text")
+			}
+		}
+	}
+	if got, _ := os.ReadFile(file); string(got) != "payload\n" {
+		t.Errorf("encode -g / decode --gcm round trip gave %q", got)
 	}
 }

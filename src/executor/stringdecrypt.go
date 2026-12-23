@@ -8,27 +8,23 @@ import (
 	"fmt"
 
 	ce "github.com/jeanfrancoisgratton/customError/v3"
-	hf "github.com/jeanfrancoisgratton/helperFunctions/v5"
+	hfcr "github.com/jeanfrancoisgratton/helperFunctions/v6/crypto"
 )
 
-// Decode deciphers a string produced by Encode(); helperFunctions panics on
-// malformed input (a ciphertext shorter than one AES block, typically), so we
-// catch that and return a CustomError instead. With UseGCM, DecryptString
-// returns an error (wrong passphrase, tampered data) rather than panicking.
+// Decode deciphers a string produced by Encode(). GCM is authenticated, so a
+// wrong passphrase, tampered or malformed data is reported as an error; any
+// panic from below is caught and turned into a CustomError as well.
 func Decode(cryptedString string) (decoded string, cerr *ce.CustomError) {
 	defer func() {
 		if r := recover(); r != nil {
 			decoded = ""
-			cerr = &ce.CustomError{Title: "Unable to decode", Message: fmt.Sprintf("%v", r)}
+			cerr = &ce.CustomError{Title: "Unable to decode", Message: fmt.Sprintf("%v", r) + "\n" + legacyFormatHint}
 		}
 	}()
 
-	if UseGCM {
-		s, err := hf.DecryptString(cryptedString, Passphrase)
-		if err != nil {
-			return "", &ce.CustomError{Title: "Unable to decode", Message: err.Error()}
-		}
-		return s, nil
+	s, err := hfcr.DecryptString(cryptedString, Passphrase)
+	if err != nil {
+		return "", &ce.CustomError{Title: "Unable to decode", Message: err.Error() + "\n" + legacyFormatHint}
 	}
-	return hf.DecodeString(cryptedString, Passphrase), nil
+	return s, nil
 }

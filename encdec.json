@@ -2,7 +2,7 @@
   "softwarename": "encdec",
   "binaryname": "encdec",
   "goversion": "1.27.5",
-  "versionnumber": "1.8.0",
+  "versionnumber": "2.0.0",
   "defaultreleasenumber": "1",
   "description": "Encode/decode a file, string or directory",
   "maintainer": "J.F. Gratton <jean-francois@famillegratton.net>",

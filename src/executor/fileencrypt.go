@@ -9,8 +9,8 @@ import (
 	"fmt"
 
 	ce "github.com/jeanfrancoisgratton/customError/v3"
-	hf "github.com/jeanfrancoisgratton/helperFunctions/v5"
-	hftx "github.com/jeanfrancoisgratton/helperFunctions/v5/terminalfx"
+	hfcr "github.com/jeanfrancoisgratton/helperFunctions/v6/crypto"
+	hftx "github.com/jeanfrancoisgratton/helperFunctions/v6/terminalfx"
 )
 
 // EncodeFile encrypts sourcefile. With no destfile it works in place: the
@@ -42,11 +42,7 @@ func encode(source, dest string) *ce.CustomError {
 		fmt.Println(hftx.InProgressSign(fmt.Sprintf("Enconding %s", source)))
 	}
 
-	encodeFile := hf.EncodeFile
-	if UseGCM {
-		encodeFile = hf.EncryptFile
-	}
-	if err := encodeFile(source, dest, Passphrase); err != nil {
+	if err := hfcr.EncryptFile(source, dest, Passphrase); err != nil {
 		return &ce.CustomError{Title: "Error encoding file", Message: err.Error()}
 	}
 

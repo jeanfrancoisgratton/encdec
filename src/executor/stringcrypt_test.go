@@ -5,7 +5,7 @@ import (
 )
 
 // An arbitrary passphrase used across the tests; helperFunctions derives the
-// AES-256 key from its SHA256 sum, so its length is irrelevant.
+// AES-256 key from it with Argon2id, so its length is irrelevant.
 const testPassphrase = "0123456789abcdef0123456789abcdef"
 
 // withPassphrase temporarily sets the global Passphrase for the duration of a test,
@@ -49,8 +49,8 @@ func TestEncodeDecodeRoundtrip(t *testing.T) {
 	}
 }
 
-// The random IV must make two encryptions of the same plaintext differ.
-func TestEncodeUsesRandomIV(t *testing.T) {
+// The random salt and nonce must make two encryptions of the same plaintext differ.
+func TestEncodeIsRandomized(t *testing.T) {
 	withPassphrase(t, testPassphrase)
 
 	a, cerr := Encode("same input")
@@ -102,7 +102,7 @@ func TestDefaultPassphraseIsEmpty(t *testing.T) {
 	}
 }
 
-// The wrong passphrase must not give the plaintext back.
+// The wrong passphrase must be an error, not garbage (GCM is authenticated).
 func TestDecodeWithWrongPassphrase(t *testing.T) {
 	withPassphrase(t, testPassphrase)
 	enc, cerr := Encode("payload")
@@ -111,18 +111,7 @@ func TestDecodeWithWrongPassphrase(t *testing.T) {
 	}
 
 	withPassphrase(t, "some other passphrase")
-	dec, cerr := Decode(enc)
-	if cerr == nil && dec == "payload" {
-		t.Error("decoding with the wrong passphrase returned the original plaintext")
-	}
-}
-
-// A blob shorter than the AES block size cannot contain an IV.
-func TestDecodeRejectsShortCiphertext(t *testing.T) {
-	withPassphrase(t, testPassphrase)
-
-	// "AAAA" decodes to 3 bytes, which is < aes.BlockSize (16).
-	if _, cerr := Decode("AAAA"); cerr == nil {
-		t.Error("expected Decode to reject ciphertext shorter than the block size")
+	if dec, cerr := Decode(enc); cerr == nil {
+		t.Errorf("expected Decode with the wrong passphrase to fail, got %q", dec)
 	}
 }

@@ -13,7 +13,7 @@ import (
 	"encdec/executor"
 
 	ce "github.com/jeanfrancoisgratton/customError/v3"
-	hftx "github.com/jeanfrancoisgratton/helperFunctions/v5/terminalfx"
+	hftx "github.com/jeanfrancoisgratton/helperFunctions/v6/terminalfx"
 	"github.com/spf13/cobra"
 )
 
@@ -22,7 +22,7 @@ var rootCmd = &cobra.Command{
 	Use:   "encdec",
 	Short: "Encode and decode a string, file, or directory",
 	Long: `encdec encrypts and decrypts a string (the default), a file (-f, --file), or every regular file
-below a directory (-d, --directory), with AES-256-CFB, or with AES-256-GCM when -g, --gcm is passed.`,
+below a directory (-d, --directory), with AES-256-GCM (Argon2id-derived key).`,
 	Example: "  encdec encode -s PASSPHRASE \"some secret text\"\n" +
 		"  encdec decode -f -s PASSPHRASE secrets.txt\n" +
 		"  encdec version",
@@ -48,33 +48,30 @@ func operationArgs(cmd *cobra.Command, args []string) error {
 	return cobra.MinimumNArgs(1)(cmd, args)
 }
 
-// gcmHelp closes the Long help of both encode and decode
-const gcmHelp = `With -g, --gcm, data is encrypted with AES-256-GCM (Argon2id-derived key)
-instead of the default AES-256-CFB. The two formats are NOT interchangeable:
-data encoded with -g must be decoded with -g, and data encoded without it must
-be decoded without it.`
+// gcmCompat receives the obsolete -g, --gcm flag. GCM is the only scheme since
+// 2.0.0, so the flag is hidden and ignored: it is only kept so that existing
+// scripts passing it do not break.
+var gcmCompat bool
 
 // encodeCmd encrypts a string, a file (-f) or a directory tree (-d)
 var encodeCmd = &cobra.Command{
 	Use:     "encode {<STRING> | - | -f <SOURCEFILE> [<DESTFILE>] | -d [<ROOTDIR>]}",
 	Aliases: []string{"enc"},
-	Example: "  encdec encode [-s PASSPHRASE] [-g] [-q] {<STRING> | -}\n" +
-		"  encdec encode [-s PASSPHRASE] [-g] [-k] [-F] -f <SOURCEFILE> [<DESTFILE>]\n" +
-		"  encdec encode [-s PASSPHRASE] [-g] [-k] [-F] -d [<ROOTDIR>]\n" +
+	Example: "  encdec encode [-s PASSPHRASE] [-q] {<STRING> | -}\n" +
+		"  encdec encode [-s PASSPHRASE] [-k] [-F] -f <SOURCEFILE> [<DESTFILE>]\n" +
+		"  encdec encode [-s PASSPHRASE] [-k] [-F] -d [<ROOTDIR>]\n" +
 		"  encdec enc -s PASSPHRASE \"some secret text\"   # prints the Base64 ciphertext\n" +
 		"  encdec enc -q -                               # reads the string to encode from stdin\n" +
 		"  encdec enc -f secrets.txt                     # encrypts secrets.txt in place\n" +
 		"  encdec enc -f -k secrets.txt                  # keeps secrets.txt, writes secrets.txt.enc\n" +
 		"  encdec enc -f secrets.txt out.enc             # writes out.enc, leaves secrets.txt alone\n" +
-		"  encdec enc -g -d /path/to/dir                 # encrypts every file below /path/to/dir with AES-256-GCM",
+		"  encdec enc -d /path/to/dir                    # encrypts every file below /path/to/dir",
 	Short: "Encodes a string, file, or directory",
 	Long: `A string is encrypted to stdout; pass - instead of the string to read it from stdin
 (trailing newlines are dropped). A file is encrypted in place, unless a destination file is given;
 -k keeps the original next to the encrypted copy (<SOURCEFILE>.enc) on in-place runs.
 A directory (the current one by default) has every regular file below it encrypted in place, as with -f.
-An existing destination is never overwritten without -F.
-
-` + gcmHelp,
+An existing destination is never overwritten without -F.`,
 	Args: operationArgs,
 	Run: func(cmd *cobra.Command, args []string) {
 		var s string
@@ -139,24 +136,22 @@ An existing destination is never overwritten without -F.
 var decodeCmd = &cobra.Command{
 	Use:     "decode {<STRING> | - | -f <SOURCEFILE> [<DESTFILE>] | -d [<ROOTDIR>]}",
 	Aliases: []string{"dec"},
-	Example: "  encdec decode [-s PASSPHRASE] [-g] [-q] {<STRING> | -}\n" +
-		"  encdec decode [-s PASSPHRASE] [-g] [-k] [-F] -f <SOURCEFILE> [<DESTFILE>]\n" +
-		"  encdec decode [-s PASSPHRASE] [-g] [-k] [-F] -d [<ROOTDIR>]\n" +
+	Example: "  encdec decode [-s PASSPHRASE] [-q] {<STRING> | -}\n" +
+		"  encdec decode [-s PASSPHRASE] [-k] [-F] -f <SOURCEFILE> [<DESTFILE>]\n" +
+		"  encdec decode [-s PASSPHRASE] [-k] [-F] -d [<ROOTDIR>]\n" +
 		"  encdec dec -s PASSPHRASE AAECAwQF...          # the Base64 string printed by encode\n" +
 		"  encdec dec -q -                               # reads the Base64 string from stdin\n" +
 		"  encdec dec -f secrets.txt                     # decrypts secrets.txt in place\n" +
 		"  encdec dec -f -k secrets.txt                  # keeps secrets.txt, writes secrets.txt.dec\n" +
 		"  encdec dec -f out.enc secrets.txt             # writes secrets.txt, leaves out.enc alone\n" +
-		"  encdec dec -g -d /path/to/dir                 # decrypts every file below /path/to/dir with AES-256-GCM",
+		"  encdec dec -d /path/to/dir                    # decrypts every file below /path/to/dir",
 	Short: "Decodes a string, file, or directory",
 	Long: `A string is decrypted to stdout; pass - instead of the string to read it from stdin
 (surrounding whitespace is dropped). A file is decrypted in place, unless a destination file is given;
 -k keeps the original next to the decrypted copy (<SOURCEFILE>.dec) on in-place runs.
 A directory (the current one by default) has every regular file below it decrypted in place, as with -f.
 An existing destination is never overwritten without -F.
-Decoding needs the same passphrase, and the same -g setting, that encoding used.
-
-` + gcmHelp,
+Decoding needs the same passphrase that encoding used.`,
 	Args: operationArgs,
 	Run: func(cmd *cobra.Command, args []string) {
 		var s string
@@ -233,7 +228,8 @@ func init() {
 	rootCmd.PersistentFlags().StringVarP(&executor.Passphrase, "secret", "s", "", "Passphrase to encrypt/decrypt the data; optional, of any length (defaults to the empty passphrase)")
 	rootCmd.PersistentFlags().BoolVarP(&executor.Quiet, "quiet", "q", false, "Only show the encrypted/decrypted string")
 	rootCmd.PersistentFlags().BoolVarP(&executor.DEBUG, "debug", "", false, "Debug mode: show extra output")
-	rootCmd.PersistentFlags().BoolVarP(&executor.UseGCM, "gcm", "g", false, "Use AES-256-GCM (stronger, slower) instead of the default AES-256-CFB; the two formats are not interchangeable")
+	rootCmd.PersistentFlags().BoolVarP(&gcmCompat, "gcm", "g", false, "Obsolete, ignored: AES-256-GCM is always used")
+	_ = rootCmd.PersistentFlags().MarkHidden("gcm")
 	decodeCmd.PersistentFlags().BoolVarP(&executor.FileOps, "file", "f", false, "Are we dealing with a file or not")
 	encodeCmd.PersistentFlags().BoolVarP(&executor.FileOps, "file", "f", false, "Are we dealing with a file or not")
 	decodeCmd.PersistentFlags().BoolVarP(&executor.DirectoryOps, "directory", "d", false, "Recursively decode all regular files below rootdir (defaults to the current directory)")

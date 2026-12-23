@@ -12,7 +12,7 @@ package executor
 var Quiet = false
 
 // Passphrase is not a key: helperFunctions derives the actual 32-byte AES-256
-// key from its SHA256 sum. Any length is therefore valid, and the empty
+// key from it with Argon2id (and a random salt). Any length is therefore valid, and the empty
 // passphrase -- the default, when -s is not given -- is a legitimate one.
 var Passphrase = ""
 
@@ -23,12 +23,12 @@ var Keep = false
 // Force allows an existing destination file to be overwritten.
 var Force = false
 
+// legacyFormatHint is appended to every decryption error: GCM cannot tell a wrong
+// passphrase from data in the AES-256-CFB format that 2.0.0 dropped, so we point
+// at the old binary in case it is the latter.
+const legacyFormatHint = "if this data was encrypted with encdec v1.x without -g (AES-256-CFB, the default up to 1.8.0), " +
+	"it can only be decrypted with encdec v1.8.0 or older"
+
 var FileOps = false
 var DirectoryOps = false
 var DEBUG = false
-
-// UseGCM (-g, --gcm) selects AES-256-GCM: helperFunctions' Encrypt*/Decrypt*
-// instead of the legacy Encode*/Decode*, which remain the default. The two
-// formats are not interchangeable: data encrypted with one won't decrypt with
-// the other.
-var UseGCM = false

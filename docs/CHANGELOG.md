@@ -10,6 +10,27 @@ Earlier releases used a `major.minor.patch` scheme with zero-padded fields (`1.3
 Entries up to and including 1.21.03 were reconstructed from the RPM `%changelog` in
 `__redhat/encdec.spec`; the current git repository only goes back to 2025-09-09.
 
+## [2.0.0] — 2026-12-22
+
+### Changed — BREAKING
+- AES-256-CFB support is removed: AES-256-GCM (Argon2id-derived key) is now the only scheme, for
+  strings, files and directories. Data encrypted by 1.x **without** `-g` can no longer be
+  decrypted; decrypt it with a 1.x binary before upgrading. Data encrypted with `-g` is unaffected.
+- `-g` / `--gcm` is now an obsolete no-op: still accepted, so existing scripts do not break, but
+  ignored and hidden from the help. It will be removed in a future major release.
+- Build dependencies updated: `helperFunctions` v5 → v6.1.0 (encryption now comes from its
+  `crypto` subpackage).
+
+### Removed
+- CFB-only tests (CFB default, CFB/GCM incompatibility); GCM tests merged into the regular suite.
+
+### Added
+- Every decryption error (string, file or directory mode) now says that data encrypted by 1.x
+  without `-g` (AES-256-CFB) must be decrypted with encdec v1.8.0 or older, since GCM cannot tell
+  that case apart from a wrong passphrase.
+- Tests that `-g` / `--gcm` is still accepted and hidden, and that decryption errors carry the
+  hint above.
+
 ## [1.8.0] — 2026-12-22
 
 ### Added

@@ -9,8 +9,8 @@ import (
 	"fmt"
 
 	ce "github.com/jeanfrancoisgratton/customError/v3"
-	hf "github.com/jeanfrancoisgratton/helperFunctions/v5"
-	hftx "github.com/jeanfrancoisgratton/helperFunctions/v5/terminalfx"
+	hfcr "github.com/jeanfrancoisgratton/helperFunctions/v6/crypto"
+	hftx "github.com/jeanfrancoisgratton/helperFunctions/v6/terminalfx"
 )
 
 // DecodeFile mirrors EncodeFile: in place when no destfile is given, to the
@@ -40,12 +40,8 @@ func decode(source, dest string) *ce.CustomError {
 		fmt.Println(hftx.InProgressSign("Decoding " + source))
 	}
 
-	decodeFile := hf.DecodeFile
-	if UseGCM {
-		decodeFile = hf.DecryptFile
-	}
-	if err := decodeFile(source, dest, Passphrase); err != nil {
-		return &ce.CustomError{Title: "Error decoding file", Message: err.Error()}
+	if err := hfcr.DecryptFile(source, dest, Passphrase); err != nil {
+		return &ce.CustomError{Title: "Error decoding file", Message: err.Error() + "\n" + legacyFormatHint}
 	}
 
 	if !Quiet {

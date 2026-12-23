@@ -51,26 +51,21 @@ func TestReadStringArgStdin(t *testing.T) {
 }
 
 func TestStdinRoundtrip(t *testing.T) {
-	for _, gcm := range []bool{false, true} {
-		withPassphrase(t, testPassphrase)
-		prev := UseGCM
-		UseGCM = gcm
-		t.Cleanup(func() { UseGCM = prev })
+	withPassphrase(t, testPassphrase)
 
-		withStdin(t, "piped secret\n")
-		in, _ := ReadStringArg(StdinMarker, false)
-		enc, cerr := Encode(in)
-		if cerr != nil {
-			t.Fatalf("gcm=%v: Encode: %s", gcm, cerr.Error())
-		}
-		withStdin(t, enc+"\n")
-		in, _ = ReadStringArg(StdinMarker, true)
-		dec, cerr := Decode(in)
-		if cerr != nil {
-			t.Fatalf("gcm=%v: Decode: %s", gcm, cerr.Error())
-		}
-		if dec != "piped secret" {
-			t.Errorf("gcm=%v: got %q, want %q", gcm, dec, "piped secret")
-		}
+	withStdin(t, "piped secret\n")
+	in, _ := ReadStringArg(StdinMarker, false)
+	enc, cerr := Encode(in)
+	if cerr != nil {
+		t.Fatalf("Encode: %s", cerr.Error())
+	}
+	withStdin(t, enc+"\n")
+	in, _ = ReadStringArg(StdinMarker, true)
+	dec, cerr := Decode(in)
+	if cerr != nil {
+		t.Fatalf("Decode: %s", cerr.Error())
+	}
+	if dec != "piped secret" {
+		t.Errorf("got %q, want %q", dec, "piped secret")
 	}
 }
