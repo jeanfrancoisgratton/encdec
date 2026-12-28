@@ -15,8 +15,9 @@ AES-256-GCM.
 
 `encdec` operates in three modes:
 
-- **String mode** (default): encrypts/decrypts a string passed as an argument (or read from
-  stdin when the argument is `-`), printing the result to stdout.
+- **String mode** (default): encrypts/decrypts a string passed as an argument, read from
+  stdin when the argument is `-`, or prompted for (without echo) when there is no argument,
+  printing the result to stdout.
 - **File mode** (`-f`): encrypts/decrypts a file on disk. The file is read in full, so memory
   usage is proportional to its size.
 - **Directory mode** (`-d`): recursively encrypts/decrypts every regular file below a root
@@ -41,7 +42,7 @@ The result is emitted as standard Base64. Encrypted files are therefore Base64
 ## Usage
 
 ```
-encdec {encode|decode} [flags] <string | - | file> [destfile]
+encdec {encode|decode} [flags] [string | - | file] [destfile]
 ```
 
 Subcommands (with aliases):
@@ -71,8 +72,31 @@ encdec encode "some secret text"
 encdec decode AAECAwQF...     # the Base64 blob produced above
 ```
 
-The decoded/encoded string is written to stdout. Use `-q` to print just the raw value (handy
-for piping into other commands).
+The result is written to stdout, labelled `Encrypted string: ` / `Decrypted string: `. Use `-q`
+to print just the raw value (handy for piping into other commands, or for `$(...)`).
+
+**Prompted input.** Leave the string out and encdec prompts for it, with `String to encrypt: ` /
+`String to decrypt: `. This saves you from quoting strings full of characters the shell
+interprets (`!`, `;`, `$`, backquotes, ...):
+
+```sh
+$ encdec encode -s PASSPHRASE
+String to encrypt:                      # type My!Passw0rd; -- nothing is echoed
+Confirm (retype the same input):        # ... and once more
+Encrypted string: AAECAwQF...
+$ secret=$(encdec decode -q -s PASSPHRASE)
+String to decrypt:
+```
+
+What you type is not echoed, unless `--debug` is passed. Since you can't see it, a string to
+**encrypt** must be typed twice: if the two entries differ, you are told so and asked again,
+up to three attempts in all, after which encdec gives up with an error. A string to decrypt is
+asked only once: a mistyped ciphertext simply fails to decrypt. The prompts are written to stderr, so
+`$(encdec ... -q)` captures the result only. When decoding, surrounding whitespace in what you
+type is dropped. If stdin is not a terminal (a pipe, a file), there is nobody to prompt: encdec
+reads stdin instead, exactly as with `-` below.
+
+(Without the prompt, single quotes do the job in most shells: `encdec encode 'My!Passw0rd;'`.)
 
 Pass `-` instead of the string to read it from **stdin**, so encdec can sit in a pipeline:
 

@@ -141,3 +141,66 @@ func TestObsoleteGCMFlagIsAcceptedAndHidden(t *testing.T) {
 		t.Errorf("encode -g / decode --gcm round trip gave %q", got)
 	}
 }
+
+// String mode no longer needs an argument (encdec prompts for it); file mode still does.
+func TestStringModeAcceptsNoArgument(t *testing.T) {
+	t.Cleanup(func() { executor.FileOps, executor.DirectoryOps = false, false })
+	for _, c := range []*cobra.Command{encodeCmd, decodeCmd} {
+		executor.FileOps, executor.DirectoryOps = false, false
+		if err := operationArgs(c, nil); err != nil {
+			t.Errorf("%s: string mode rejected a missing argument: %v", c.Name(), err)
+		}
+		executor.FileOps = true
+		if err := operationArgs(c, nil); err == nil {
+			t.Errorf("%s: file mode accepted a missing source file", c.Name())
+		}
+	}
+}
+
+// Without -q the result is labelled "Encrypted string: " / "Decrypted string: "; with -q it
+// is printed alone.
+func TestStringModeOutput(t *testing.T) {
+	run := func(stdin string, args ...string) string {
+		t.Helper()
+		executor.Stdin = strings.NewReader(stdin)
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		stdout := os.Stdout
+		os.Stdout = w
+		rootCmd.SetArgs(args)
+		execErr := rootCmd.Execute()
+		os.Stdout = stdout
+		w.Close()
+		var out bytes.Buffer
+		_, _ = io.Copy(&out, r)
+		if execErr != nil {
+			t.Fatalf("%v returned error: %v", args, execErr)
+		}
+		return out.String()
+	}
+	t.Cleanup(func() {
+		executor.Stdin, executor.Quiet, executor.Passphrase = os.Stdin, false, ""
+		rootCmd.SetArgs(nil)
+	})
+
+	verbose := run("My!Passw0rd;\n", "encode", "-s", "pw", "-")
+	if !strings.HasPrefix(verbose, "Encrypted string: ") {
+		t.Fatalf("encode output = %q, want the \"Encrypted string: \" label", verbose)
+	}
+
+	executor.Quiet = false
+	enc := strings.TrimSpace(run("My!Passw0rd;\n", "encode", "-q", "-s", "pw", "-"))
+	if strings.Contains(enc, " ") || enc == "" {
+		t.Fatalf("encode -q output = %q, want the bare ciphertext", enc)
+	}
+
+	executor.Quiet = false
+	if got := run(enc, "decode", "-s", "pw", "-"); !strings.HasPrefix(got, "Decrypted string: ") || !strings.Contains(got, "My!Passw0rd;") {
+		t.Errorf("decode output = %q, want the \"Decrypted string: \" label and the plaintext", got)
+	}
+	if got := run(enc, "decode", "-q", "-s", "pw", "-"); got != "My!Passw0rd;\n" {
+		t.Errorf("decode -q output = %q, want %q", got, "My!Passw0rd;\n")
+	}
+}

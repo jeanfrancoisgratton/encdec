@@ -10,6 +10,22 @@ Earlier releases used a `major.minor.patch` scheme with zero-padded fields (`1.3
 Entries up to and including 1.21.03 were reconstructed from the RPM `%changelog` in
 `__redhat/encdec.spec`; the current git repository only goes back to 2025-09-09.
 
+## [2.1.0] — 2026-12-28
+
+### Added
+- String mode prompts for the string when none is given (`encdec enc`, `encdec dec`), so strings
+  with shell-special characters (`!`, `;`, `$`, ...) need no quoting. The input is not echoed
+  (`helperFunctions` `password` subpackage), unless `--debug` is passed. A string to encrypt
+  must be typed twice, identically (up to three attempts); a string to decrypt is asked once.
+  Prompts go to stderr, so `$(encdec ... -q)` captures the result only. When stdin is not a
+  terminal, it is read instead, as with `-`.
+- Tests for the prompt, its confirmation, the piped fallback, and the string-mode output.
+
+### Changed
+- String-mode results are now labelled `Encrypted string: ` / `Decrypted string: ` (were
+  `Encoded string is: ` / `Decoded string is: `). With `-q`, the bare result is printed, as before.
+- `golang.org/x/term` is now a direct dependency.
+
 ## [2.0.0] — 2026-12-22
 
 ### Changed — BREAKING

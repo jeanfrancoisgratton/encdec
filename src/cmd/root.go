@@ -40,12 +40,15 @@ var versionCmd = &cobra.Command{
 }
 
 // operationArgs validates encode/decode arguments: directory mode takes an optional rootdir,
-// string and file modes need at least the string or source file
+// file mode needs at least the source file, string mode prompts for the string when it is not given
 func operationArgs(cmd *cobra.Command, args []string) error {
-	if executor.DirectoryOps {
+	switch {
+	case executor.DirectoryOps:
 		return cobra.MaximumNArgs(1)(cmd, args)
+	case executor.FileOps:
+		return cobra.MinimumNArgs(1)(cmd, args)
 	}
-	return cobra.MinimumNArgs(1)(cmd, args)
+	return nil
 }
 
 // gcmCompat receives the obsolete -g, --gcm flag. GCM is the only scheme since
@@ -55,20 +58,23 @@ var gcmCompat bool
 
 // encodeCmd encrypts a string, a file (-f) or a directory tree (-d)
 var encodeCmd = &cobra.Command{
-	Use:     "encode {<STRING> | - | -f <SOURCEFILE> [<DESTFILE>] | -d [<ROOTDIR>]}",
+	Use:     "encode {[<STRING> | -] | -f <SOURCEFILE> [<DESTFILE>] | -d [<ROOTDIR>]}",
 	Aliases: []string{"enc"},
-	Example: "  encdec encode [-s PASSPHRASE] [-q] {<STRING> | -}\n" +
+	Example: "  encdec encode [-s PASSPHRASE] [-q] [<STRING> | -]\n" +
 		"  encdec encode [-s PASSPHRASE] [-k] [-F] -f <SOURCEFILE> [<DESTFILE>]\n" +
 		"  encdec encode [-s PASSPHRASE] [-k] [-F] -d [<ROOTDIR>]\n" +
 		"  encdec enc -s PASSPHRASE \"some secret text\"   # prints the Base64 ciphertext\n" +
+		"  encdec enc -q                                 # prompts for the string, without echoing it\n" +
 		"  encdec enc -q -                               # reads the string to encode from stdin\n" +
 		"  encdec enc -f secrets.txt                     # encrypts secrets.txt in place\n" +
 		"  encdec enc -f -k secrets.txt                  # keeps secrets.txt, writes secrets.txt.enc\n" +
 		"  encdec enc -f secrets.txt out.enc             # writes out.enc, leaves secrets.txt alone\n" +
 		"  encdec enc -d /path/to/dir                    # encrypts every file below /path/to/dir",
 	Short: "Encodes a string, file, or directory",
-	Long: `A string is encrypted to stdout; pass - instead of the string to read it from stdin
-(trailing newlines are dropped). A file is encrypted in place, unless a destination file is given;
+	Long: `A string is encrypted to stdout. Without the string, encdec prompts for it, without echo:
+handy when it holds characters the shell would interpret (!, ;, $, ...). Pass - instead of the
+string to read it from stdin (trailing newlines are dropped).
+A file is encrypted in place, unless a destination file is given;
 -k keeps the original next to the encrypted copy (<SOURCEFILE>.enc) on in-place runs.
 A directory (the current one by default) has every regular file below it encrypted in place, as with -f.
 An existing destination is never overwritten without -F.`,
@@ -96,9 +102,9 @@ An existing destination is never overwritten without -F.`,
 		}
 
 		if !executor.FileOps {
-			// encode a string, read from stdin when it is "-"
+			// encode a string: given, read from stdin ("-") or prompted for (none given)
 			var in string
-			in, e = executor.ReadStringArg(args[0], false)
+			in, e = executor.StringInput(args, false)
 			if e != nil {
 				fmt.Println(e.Error())
 				os.Exit(1)
@@ -111,9 +117,9 @@ An existing destination is never overwritten without -F.`,
 			if executor.Quiet {
 				fmt.Println(s)
 			} else {
-				fmt.Println("Encoded string is: " + hftx.Green(s))
+				fmt.Println("Encrypted string: " + hftx.Green(s))
 			}
-			os.Exit(0)
+			return
 		}
 
 		// encode a file
@@ -134,20 +140,22 @@ An existing destination is never overwritten without -F.`,
 
 // decodeCmd decrypts a string, a file (-f) or a directory tree (-d) produced by encodeCmd
 var decodeCmd = &cobra.Command{
-	Use:     "decode {<STRING> | - | -f <SOURCEFILE> [<DESTFILE>] | -d [<ROOTDIR>]}",
+	Use:     "decode {[<STRING> | -] | -f <SOURCEFILE> [<DESTFILE>] | -d [<ROOTDIR>]}",
 	Aliases: []string{"dec"},
-	Example: "  encdec decode [-s PASSPHRASE] [-q] {<STRING> | -}\n" +
+	Example: "  encdec decode [-s PASSPHRASE] [-q] [<STRING> | -]\n" +
 		"  encdec decode [-s PASSPHRASE] [-k] [-F] -f <SOURCEFILE> [<DESTFILE>]\n" +
 		"  encdec decode [-s PASSPHRASE] [-k] [-F] -d [<ROOTDIR>]\n" +
 		"  encdec dec -s PASSPHRASE AAECAwQF...          # the Base64 string printed by encode\n" +
+		"  encdec dec -q                                 # prompts for the Base64 string, without echoing it\n" +
 		"  encdec dec -q -                               # reads the Base64 string from stdin\n" +
 		"  encdec dec -f secrets.txt                     # decrypts secrets.txt in place\n" +
 		"  encdec dec -f -k secrets.txt                  # keeps secrets.txt, writes secrets.txt.dec\n" +
 		"  encdec dec -f out.enc secrets.txt             # writes secrets.txt, leaves out.enc alone\n" +
 		"  encdec dec -d /path/to/dir                    # decrypts every file below /path/to/dir",
 	Short: "Decodes a string, file, or directory",
-	Long: `A string is decrypted to stdout; pass - instead of the string to read it from stdin
-(surrounding whitespace is dropped). A file is decrypted in place, unless a destination file is given;
+	Long: `A string is decrypted to stdout. Without the string, encdec prompts for it, without echo.
+Pass - instead of the string to read it from stdin (surrounding whitespace is dropped).
+A file is decrypted in place, unless a destination file is given;
 -k keeps the original next to the decrypted copy (<SOURCEFILE>.dec) on in-place runs.
 A directory (the current one by default) has every regular file below it decrypted in place, as with -f.
 An existing destination is never overwritten without -F.
@@ -176,9 +184,9 @@ Decoding needs the same passphrase that encoding used.`,
 		}
 
 		if !executor.FileOps {
-			// decode a string, read from stdin when it is "-"
+			// decode a string: given, read from stdin ("-") or prompted for (none given)
 			var in string
-			in, e = executor.ReadStringArg(args[0], true)
+			in, e = executor.StringInput(args, true)
 			if e != nil {
 				fmt.Println(e.Error())
 				os.Exit(1)
@@ -191,9 +199,9 @@ Decoding needs the same passphrase that encoding used.`,
 			if executor.Quiet {
 				fmt.Println(s)
 			} else {
-				fmt.Println("Decoded string is: " + hftx.Green(s))
+				fmt.Println("Decrypted string: " + hftx.Green(s))
 			}
-			os.Exit(0)
+			return
 		}
 
 		// decode a file
